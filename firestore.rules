@@ -1,0 +1,116 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Fields: uid, name, username, role (admin, teacher, student), classId, teacherId
+    //
+    // Collection: classes
+    // Fields: name, teacherId
+    //
+    // Collection: routineTemplates
+    // Fields: name, teacherId, classId, tasks[]
+    //
+    // Collection: evaluations
+    // Fields: studentId, classId, date, tasks{}, totalMarks, stars, remarks
+    //
+    // Collection: announcements
+    // Fields: classId, message, date, createdBy
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && 
+        ((request.auth.token.email == "sasalsasal227@gmail.com" && request.auth.token.email_verified == true) ||
+         (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'));
+    }
+
+    function isTeacher() {
+      return isAuthenticated() && 
+             exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'teacher';
+    }
+
+    function isStudent() {
+      return isAuthenticated() && 
+             exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'student';
+    }
+
+    function getUserClassId() {
+      let path = /databases/$(database)/documents/users/$(request.auth.uid);
+      return exists(path) ? get(path).data.classId : null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isAuthenticated() && (
+        isOwner(userId) || 
+        isAdmin() || 
+        (isTeacher() && getUserClassId() == resource.data.classId)
+      );
+      allow create: if isAdmin() || (isTeacher() && request.resource.data.role == 'student' && request.resource.data.classId == getUserClassId());
+      allow update: if isAdmin() || (isTeacher() && resource.data.role == 'student' && resource.data.classId == getUserClassId());
+      allow delete: if isAdmin() || (isTeacher() && resource.data.role == 'student' && resource.data.classId == getUserClassId());
+    }
+
+    match /classes/{classId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
+    }
+
+    match /routineTemplates/{templateId} {
+      allow read: if isAuthenticated() && (isAdmin() || (isTeacher() && getUserClassId() == resource.data.classId) || (isStudent() && getUserClassId() == resource.data.classId));
+      allow write: if isAdmin() || (isTeacher() && request.resource.data.classId == getUserClassId());
+    }
+
+    match /evaluations/{evaluationId} {
+      allow read: if isAuthenticated() && (isAdmin() || (isTeacher() && getUserClassId() == resource.data.classId) || (isStudent() && request.auth.uid == resource.data.studentId));
+      allow create: if isAdmin() || (isTeacher() && request.resource.data.classId == getUserClassId()) || (isStudent() && request.resource.data.studentId == request.auth.uid && request.resource.data.status == 'pending');
+      allow update: if isAdmin() || (isTeacher() && resource.data.classId == getUserClassId());
+      allow delete: if isAdmin();
+    }
+
+    match /announcements/{announcementId} {
+      allow read: if isAuthenticated() && (isAdmin() || getUserClassId() == resource.data.classId);
+      allow write: if isAdmin() || isTeacher();
+    }
+
+    match /quizzes/{quizId} {
+      allow read: if isAuthenticated() && (isAdmin() || getUserClassId() == resource.data.classId);
+      allow write: if isAdmin() || isTeacher();
+    }
+
+    match /quizSubmissions/{submissionId} {
+      allow read: if isAuthenticated() && (isAdmin() || isTeacher() || getUserClassId() == resource.data.classId);
+      allow create: if isStudent() && request.resource.data.studentId == request.auth.uid;
+      allow update, delete: if isAdmin();
+    }
+
+    match /notifications/{notificationId} {
+      allow read: if isAuthenticated() && isOwner(resource.data.userId);
+      allow create: if isAuthenticated();
+      allow update: if isAuthenticated() && isOwner(resource.data.userId) && 
+                      request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']);
+      allow delete: if isAuthenticated() && isOwner(resource.data.userId);
+    }
+  }
+}

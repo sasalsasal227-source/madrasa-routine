@@ -1,0 +1,175 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "A user of the system (Admin, Teacher, or Student)",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID" },
+        "name": { "type": "string" },
+        "username": { "type": "string" },
+        "role": { "type": "string", "enum": ["admin", "teacher", "student"] },
+        "classId": { "type": "string", "description": "Assigned class ID (for teachers and students)" },
+        "teacherId": { "type": "string", "description": "Assigned teacher ID (for students)" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "name", "username", "role"]
+    },
+    "Class": {
+      "title": "Class",
+      "description": "A madrasa class",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "teacherId": { "type": "string", "description": "Primary teacher ID" }
+      },
+      "required": ["name"]
+    },
+    "RoutineTemplate": {
+      "title": "Routine Template",
+      "description": "A template for daily evaluation tasks",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "teacherId": { "type": "string" },
+        "classId": { "type": "string" },
+        "tasks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string" },
+              "name": { "type": "string" },
+              "maxMarks": { "type": "number" }
+            }
+          }
+        }
+      },
+      "required": ["name", "teacherId", "classId", "tasks"]
+    },
+    "DailyEvaluation": {
+      "title": "Daily Evaluation",
+      "description": "Daily progress record for a student",
+      "type": "object",
+      "properties": {
+        "studentId": { "type": "string" },
+        "classId": { "type": "string" },
+        "date": { "type": "string", "format": "date" },
+        "tasks": {
+          "type": "object",
+          "description": "Map of taskId to { completed: boolean, marks: number }"
+        },
+        "totalMarks": { "type": "number" },
+        "stars": { "type": "number" },
+        "remarks": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "approved"], "description": "pending: submitted by student, approved: checked by teacher" }
+      },
+      "required": ["studentId", "classId", "date", "tasks", "totalMarks", "stars", "status"]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "Class-wide announcement",
+      "type": "object",
+      "properties": {
+        "classId": { "type": "string" },
+        "message": { "type": "string" },
+        "date": { "type": "string", "format": "date-time" },
+        "createdBy": { "type": "string" }
+      },
+      "required": ["classId", "message", "date", "createdBy"]
+    },
+    "Quiz": {
+      "title": "Quiz",
+      "description": "A quiz created by a teacher",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "teacherId": { "type": "string" },
+        "classId": { "type": "string" },
+        "timeLimit": { "type": "number", "description": "Time limit in minutes" },
+        "questions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string" },
+              "question": { "type": "string" },
+              "options": { "type": "array", "items": { "type": "string" } },
+              "correctAnswer": { "type": "number", "description": "Index of the correct option" }
+            }
+          }
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "isActive": { "type": "boolean" }
+      },
+      "required": ["title", "teacherId", "classId", "timeLimit", "questions", "isActive"]
+    },
+    "QuizSubmission": {
+      "title": "Quiz Submission",
+      "description": "A student's submission for a quiz",
+      "type": "object",
+      "properties": {
+        "quizId": { "type": "string" },
+        "studentId": { "type": "string" },
+        "studentName": { "type": "string" },
+        "classId": { "type": "string" },
+        "answers": { "type": "object", "description": "Map of questionId to selectedOptionIndex" },
+        "score": { "type": "number" },
+        "totalQuestions": { "type": "number" },
+        "timeTaken": { "type": "number", "description": "Time taken in seconds" },
+        "submittedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["quizId", "studentId", "studentName", "classId", "answers", "score", "totalQuestions", "timeTaken", "submittedAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "In-app notifications for users",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Target user UID" },
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "type": { "type": "string", "enum": ["info", "success", "warning", "error"] },
+        "link": { "type": "string", "description": "Optional navigation link" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "read": { "type": "boolean" }
+      },
+      "required": ["userId", "title", "message", "type", "createdAt", "read"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profiles"
+    },
+    "/classes/{classId}": {
+      "schema": "Class",
+      "description": "Madrasa classes"
+    },
+    "/routineTemplates/{templateId}": {
+      "schema": "RoutineTemplate",
+      "description": "Routine templates created by teachers"
+    },
+    "/evaluations/{evaluationId}": {
+      "schema": "DailyEvaluation",
+      "description": "Daily evaluations for students"
+    },
+    "/announcements/{announcementId}": {
+      "schema": "Announcement",
+      "description": "Class announcements"
+    },
+    "/quizzes/{quizId}": {
+      "schema": "Quiz",
+      "description": "Quizzes created by teachers"
+    },
+    "/quizSubmissions/{submissionId}": {
+      "schema": "QuizSubmission",
+      "description": "Student quiz submissions"
+    },
+    "/notifications/{notificationId}": {
+      "schema": "Notification",
+      "description": "In-app notifications"
+    }
+  }
+}
